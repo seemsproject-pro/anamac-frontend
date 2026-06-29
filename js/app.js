@@ -10,9 +10,7 @@ const itemsPerPage = 8;
 let currentDisplayData = [];
 
 // Base URL Backend (Secara otomatis menyesuaikan localhost / Railway)
-const BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:3000/api'
-    : 'https://api-production-2634.up.railway.app/api';
+const BASE_URL = 'https://api-production-2634.up.railway.app/api';
 
 // AWAL MUASAL DATA (Koneksi langsung ke Database)
 async function fetchProducts() {
