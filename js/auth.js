@@ -1,5 +1,5 @@
 // Base URL Backend (Secara otomatis menyesuaikan localhost / Railway)
-const BASE_URL = 'https://api-production-2634.up.railway.app/api';
+var BASE_URL = 'https://api-production-2634.up.railway.app/api';
 
 // Fungsi Register
 async function register(event) {

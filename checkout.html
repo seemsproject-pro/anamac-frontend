@@ -189,7 +189,7 @@
             document.getElementById('totalCost').innerText = `Rp ${(totalBelanja + ONGKIR).toLocaleString('id-ID')}`;
         }
 
-        const BASE_URL = 'https://api-production-2634.up.railway.app/api';
+        var BASE_URL = 'https://api-production-2634.up.railway.app/api';
 
         async function processCheckout(e) {
             e.preventDefault();
