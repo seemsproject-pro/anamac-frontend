@@ -1,53 +1,78 @@
-// Inisialisasi data users dari LocalStorage
-let users = JSON.parse(localStorage.getItem('users')) || [];
+// Base URL Backend (Secara otomatis menyesuaikan localhost / Railway)
+const BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:3000/api'
+    : 'https://anamac-backend-production-14a7.up.railway.app/api';
 
 // Fungsi Register
-function register(event) {
+async function register(event) {
     event.preventDefault();
     
     const name = document.getElementById('name').value;
     const email = document.getElementById('email').value;
     const password = document.getElementById('password').value;
 
-    // Validasi Password [cite: 32]
     if (password.length < 6) {
         alert("Password minimal harus 6 karakter!");
         return;
     }
 
-    // Validasi Email Unik [cite: 31]
-    const emailExists = users.some(user => user.email === email);
-    if (emailExists) {
-        alert("Email sudah terdaftar! Gunakan email lain.");
-        return;
+    try {
+        const response = await fetch(`${BASE_URL}/auth/register`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ name, email, password })
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.status === 'success') {
+            alert(data.message || "Registrasi berhasil! Silakan login.");
+            window.location.href = 'login.html';
+        } else {
+            alert(data.message || "Registrasi gagal!");
+        }
+    } catch (error) {
+        console.error("Register error:", error);
+        alert("Terjadi kesalahan jaringan atau server mati!");
     }
-
-    // Simpan user baru ke LocalStorage [cite: 28]
-    const newUser = { id: Date.now(), name, email, password };
-    users.push(newUser);
-    localStorage.setItem('users', JSON.stringify(users));
-
-    alert("Registrasi berhasil! Silakan login.");
-    window.location.href = 'login.html';
 }
 
 // Fungsi Login
-function login(event) {
+async function login(event) {
     event.preventDefault();
 
     const email = document.getElementById('email').value;
     const password = document.getElementById('password').value;
 
-    // Cek kecocokan data
-    const user = users.find(u => u.email === email && u.password === password);
+    try {
+        const response = await fetch(`${BASE_URL}/auth/login`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email, password })
+        });
 
-    if (user) {
-        // Simpan sesi user yang sedang aktif
-        localStorage.setItem('currentUser', JSON.stringify({ id: user.id, name: user.name, email: user.email }));
-        alert(`Selamat datang, ${user.name}!`);
-        window.location.href = 'index.html';
-    } else {
-        alert("Email atau password salah!");
+        const data = await response.json();
+
+        if (response.ok && data.status === 'success') {
+            // Simpan sesi user yang sedang aktif ke LocalStorage
+            localStorage.setItem('currentUser', JSON.stringify({
+                id: data.data.id,
+                name: data.data.name,
+                email: data.data.email,
+                token: data.token
+            }));
+            alert(`Selamat datang, ${data.data.name}!`);
+            window.location.href = 'index.html';
+        } else {
+            alert(data.message || "Email atau password salah!");
+        }
+    } catch (error) {
+        console.error("Login error:", error);
+        alert("Terjadi kesalahan jaringan atau server mati!");
     }
 }
 
@@ -66,8 +91,8 @@ function checkAuthStatus() {
         // Ubah tombol Login menjadi Logout / Nama User
         loginBtn.outerHTML = `
             <div class="flex items-center space-x-4">
-                <span class="text-white text-sm">Halo, ${currentUser.name}</span>
-                <button onclick="logout()" class="bg-red-500 text-white px-4 py-1 rounded font-semibold hover:bg-red-600 transition">Logout</button>
+                <span class="text-white text-sm font-semibold">Halo, ${currentUser.name}</span>
+                <button onclick="logout()" class="bg-red-500 text-white px-4 py-1.5 rounded-xl font-bold hover:bg-red-600 transition shadow-md active:scale-95">Logout</button>
             </div>
         `;
     }

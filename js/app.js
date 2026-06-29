@@ -9,8 +9,10 @@ let currentPage = 1;
 const itemsPerPage = 8;
 let currentDisplayData = [];
 
-// Base URL Backend Railway kamu
-const BASE_URL = 'https://anamac-backend-production.up.railway.app/api';
+// Base URL Backend (Secara otomatis menyesuaikan localhost / Railway)
+const BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:3000/api'
+    : 'https://anamac-backend-production-14a7.up.railway.app/api';
 
 // AWAL MUASAL DATA (Koneksi langsung ke Database)
 async function fetchProducts() {
@@ -25,7 +27,7 @@ async function fetchProducts() {
         const data = await res.json();
         
         // Masukkan data dari database ke state frontend
-        products = data; 
+        products = Array.isArray(data) ? data : (data.data || []); 
         currentDisplayData = [...products];
         
         // Render ulang tampilannya

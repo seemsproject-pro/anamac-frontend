@@ -86,6 +86,10 @@
     </div>
 
     <script>
+        const BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:3000/api'
+            : 'https://anamac-backend-production-14a7.up.railway.app/api';
+
         const ADMIN_USER = "admin"; const ADMIN_PASS = "admin123";
         const loginScreen = document.getElementById('adminLoginScreen');
         const dashboardScreen = document.getElementById('adminDashboardScreen');
@@ -95,8 +99,8 @@
             if (sessionStorage.getItem('isAdminAuth') === 'true') {
                 loginScreen.classList.add('hidden');
                 dashboardScreen.classList.remove('hidden');
-                renderAdminTable(); 
-                renderOrderTable(); // Render pesanan
+                fetchAndRenderProducts(); 
+                fetchAndRenderOrders(); // Render pesanan
             } else {
                 loginScreen.classList.remove('hidden');
                 dashboardScreen.classList.add('hidden');
@@ -110,55 +114,135 @@
         }
         function logoutAdmin() { sessionStorage.removeItem('isAdminAuth'); window.location.reload(); }
 
-        // --- CRUD PRODUK (Singkat) ---
-        let adminProducts = JSON.parse(localStorage.getItem('products')) || [];
+        // --- CRUD PRODUK DENGAN API ---
+        let adminProducts = [];
+        async function fetchAndRenderProducts() {
+            try {
+                const res = await fetch(`${BASE_URL}/products`);
+                const data = await res.json();
+                adminProducts = Array.isArray(data) ? data : (data.data || []);
+                renderAdminTable();
+            } catch(e) {
+                console.error("Gagal load produk admin:", e);
+            }
+        }
+
         function renderAdminTable() {
             const tbody = document.getElementById('adminProductTable');
             tbody.innerHTML = adminProducts.map(p => `
                 <tr class="border-b">
                     <td class="p-3 text-xs text-gray-400 font-mono">${p.id}</td>
-                    <td class="p-3"><p class="font-bold text-sm">${p.name}</p><span class="text-[10px] bg-blue-100 text-blue-700 px-2 rounded-full">${p.category}</span></td>
-                    <td class="p-3 font-semibold text-sm">Rp ${p.price.toLocaleString('id-ID')}</td>
+                    <td class="p-3">
+                        <p class="font-bold text-sm">${p.name}</p>
+                        <span class="text-[10px] bg-blue-100 text-blue-700 px-2 rounded-full">${p.category}</span>
+                    </td>
+                    <td class="p-3 font-semibold text-sm">Rp ${Number(p.price).toLocaleString('id-ID')}</td>
                     <td class="p-3 space-x-2">
                         <button onclick="editProduct(${p.id})" class="text-yellow-500 font-bold text-sm">Edit</button>
                         <button onclick="deleteProduct(${p.id})" class="text-red-500 font-bold text-sm">Hapus</button>
                     </td>
                 </tr>`).join('');
         }
-        function saveProduct(e) {
+
+        async function saveProduct(e) {
             e.preventDefault();
             const idInput = document.getElementById('productId').value;
-            const newProduct = {
-                id: idInput ? parseInt(idInput) : Date.now(),
-                name: document.getElementById('productName').value, price: parseInt(document.getElementById('productPrice').value),
-                category: document.getElementById('productCategory').value, image: document.getElementById('productImage').value, description: document.getElementById('productDesc').value
+            const productData = {
+                name: document.getElementById('productName').value, 
+                price: parseInt(document.getElementById('productPrice').value),
+                category: document.getElementById('productCategory').value, 
+                image: document.getElementById('productImage').value, 
+                description: document.getElementById('productDesc').value
             };
-            if (idInput) { const i = adminProducts.findIndex(p => p.id === parseInt(idInput)); if (i !== -1) adminProducts[i] = newProduct; } 
-            else adminProducts.push(newProduct);
-            localStorage.setItem('products', JSON.stringify(adminProducts)); resetForm(); renderAdminTable();
+
+            const url = idInput ? `${BASE_URL}/products/${idInput}` : `${BASE_URL}/products`;
+            const method = idInput ? 'PUT' : 'POST';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(productData)
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.status === 'success') {
+                    alert(idInput ? "Produk berhasil diupdate!" : "Produk berhasil ditambahkan!");
+                    resetForm();
+                    fetchAndRenderProducts();
+                } else {
+                    alert(data.message || "Gagal menyimpan produk!");
+                }
+            } catch (error) {
+                console.error("Save product error:", error);
+                alert("Gagal menghubungi server!");
+            }
         }
+
         function editProduct(id) {
             const p = adminProducts.find(x => x.id === id); if(!p) return;
-            document.getElementById('formTitle').innerText = "Edit Produk"; document.getElementById('productId').value = p.id;
-            document.getElementById('productName').value = p.name; document.getElementById('productPrice').value = p.price;
-            document.getElementById('productCategory').value = p.category; document.getElementById('productImage').value = p.image;
+            document.getElementById('formTitle').innerText = "Edit Produk"; 
+            document.getElementById('productId').value = p.id;
+            document.getElementById('productName').value = p.name; 
+            document.getElementById('productPrice').value = p.price;
+            document.getElementById('productCategory').value = p.category; 
+            document.getElementById('productImage').value = p.image;
             document.getElementById('productDesc').value = p.description;
         }
-        function deleteProduct(id) { if(confirm("Hapus produk?")) { adminProducts = adminProducts.filter(p => p.id !== id); localStorage.setItem('products', JSON.stringify(adminProducts)); renderAdminTable(); } }
-        function resetForm() { document.getElementById('productForm').reset(); document.getElementById('productId').value = ''; document.getElementById('formTitle').innerText = "Tambah Produk"; }
 
-        // --- READ DATA PESANAN (BARU) ---
+        async function deleteProduct(id) {
+            if(confirm("Hapus produk ini dari database?")) {
+                try {
+                    const response = await fetch(`${BASE_URL}/products/${id}`, {
+                        method: 'DELETE'
+                    });
+                    const data = await response.json();
+                    if (response.ok && data.status === 'success') {
+                        alert("Produk berhasil dihapus!");
+                        fetchAndRenderProducts();
+                    } else {
+                        alert(data.message || "Gagal menghapus produk!");
+                    }
+                } catch (error) {
+                    console.error("Delete product error:", error);
+                    alert("Gagal menghubungi server!");
+                }
+            }
+        }
+
+        function resetForm() { 
+            document.getElementById('productForm').reset(); 
+            document.getElementById('productId').value = ''; 
+            document.getElementById('formTitle').innerText = "Tambah Produk"; 
+        }
+
+        // --- READ DATA PESANAN DARI API ---
+        let adminOrders = [];
+        async function fetchAndRenderOrders() {
+            const tbody = document.getElementById('adminOrderTable');
+            tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-gray-500">Memuat pesanan...</td></tr>';
+            try {
+                const res = await fetch(`${BASE_URL}/orders`);
+                adminOrders = await res.json();
+                renderOrderTable();
+            } catch(e) {
+                console.error("Gagal load orders admin:", e);
+                tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-red-500">Gagal memuat pesanan dari database.</td></tr>';
+            }
+        }
+
         function renderOrderTable() {
             const tbody = document.getElementById('adminOrderTable');
-            const orders = JSON.parse(localStorage.getItem('orders')) || [];
             
-            if (orders.length === 0) {
+            if (adminOrders.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-gray-500">Belum ada pesanan masuk.</td></tr>';
                 return;
             }
 
-            // Reverse agar pesanan terbaru di atas
-            tbody.innerHTML = orders.reverse().map(o => `
+            tbody.innerHTML = adminOrders.map(o => `
                 <tr class="border-b hover:bg-gray-50">
                     <td class="p-3">
                         <p class="font-mono font-bold text-sm text-gray-800">${o.id}</p>
@@ -168,7 +252,7 @@
                         <p class="font-bold text-sm text-gray-800">${o.customerName}</p>
                         <p class="text-xs text-gray-500">${o.phone}</p>
                     </td>
-                    <td class="p-3 font-bold text-blue-600">Rp ${o.total.toLocaleString('id-ID')}</td>
+                    <td class="p-3 font-bold text-blue-600">Rp ${Number(o.total).toLocaleString('id-ID')}</td>
                     <td class="p-3">
                         <span class="bg-yellow-100 text-yellow-800 text-xs font-bold px-3 py-1 rounded-full">${o.status || 'Diproses'}</span>
                     </td>
@@ -179,13 +263,23 @@
             `).join('');
         }
 
-        // Fitur hapus riwayat pesanan oleh Admin
-        function hapusPesanan(orderId) {
-            if(confirm("Yakin ingin menghapus data pesanan ini?")) {
-                let orders = JSON.parse(localStorage.getItem('orders')) || [];
-                orders = orders.filter(o => o.id !== orderId);
-                localStorage.setItem('orders', JSON.stringify(orders));
-                renderOrderTable();
+        async function hapusPesanan(orderId) {
+            if(confirm("Yakin ingin menghapus data pesanan ini dari database?")) {
+                try {
+                    const response = await fetch(`${BASE_URL}/orders/${orderId}`, {
+                        method: 'DELETE'
+                    });
+                    const data = await response.json();
+                    if (response.ok && data.status === 'success') {
+                        alert("Pesanan berhasil dihapus!");
+                        fetchAndRenderOrders();
+                    } else {
+                        alert(data.message || "Gagal menghapus pesanan!");
+                    }
+                } catch(error) {
+                    console.error("Delete order error:", error);
+                    alert("Gagal menghubungi server!");
+                }
             }
         }
 

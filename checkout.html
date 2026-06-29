@@ -189,11 +189,15 @@
             document.getElementById('totalCost').innerText = `Rp ${(totalBelanja + ONGKIR).toLocaleString('id-ID')}`;
         }
 
-        function processCheckout(e) {
+        const BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:3000/api'
+            : 'https://anamac-backend-production-14a7.up.railway.app/api';
+
+        async function processCheckout(e) {
             e.preventDefault();
             
             const transactionId = "INV-" + Date.now();
-            const newOrder = {
+            const orderData = {
                 id: transactionId,
                 userId: currentUser.email,
                 customerName: document.getElementById('orderName').value,
@@ -201,18 +205,37 @@
                 address: document.getElementById('orderAddress').value,
                 items: cart,
                 total: totalBelanja + ONGKIR,
-                date: new Date().toLocaleString('id-ID'),
-                status: 'Diproses'
+                date: new Date().toLocaleString('id-ID')
             };
 
-            let orders = JSON.parse(localStorage.getItem('orders')) || [];
-            orders.push(newOrder);
-            localStorage.setItem('orders', JSON.stringify(orders));
-            localStorage.removeItem('cart'); // Clear cart setelah sukses
+            try {
+                const response = await fetch(`${BASE_URL}/orders/checkout`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(orderData)
+                });
 
-            // Sweet Custom Alert Simulation
-            alert(`Pemesanan Berhasil! Invoice: ${transactionId}`);
-            window.location.href = 'history.html';
+                const data = await response.json();
+
+                if (response.ok && data.status === 'success') {
+                    // Hapus cart karena pesanan sudah tercatat di DB
+                    localStorage.removeItem('cart');
+                    alert(`Pemesanan Berhasil! Invoice: ${transactionId}\nAnda akan diarahkan ke WhatsApp untuk mengirim pesanan ke owner.`);
+                    
+                    // Redirect WA di tab baru
+                    window.open(data.whatsapp_link, '_blank');
+                    
+                    // Pindah ke riwayat pesanan
+                    window.location.href = 'history.html';
+                } else {
+                    alert(data.message || "Gagal memproses checkout!");
+                }
+            } catch (error) {
+                console.error("Checkout error:", error);
+                alert("Terjadi kesalahan jaringan atau server mati!");
+            }
         }
 
         document.addEventListener('DOMContentLoaded', () => {

@@ -34,61 +34,83 @@
     </main>
 
     <script>
+        const BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:3000/api'
+            : 'https://anamac-backend-production-14a7.up.railway.app/api';
+
         if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');
 
         const currentUser = JSON.parse(localStorage.getItem('currentUser'));
         if (!currentUser) {
             alert("Silakan login untuk melihat riwayat.");
             window.location.href = 'login.html';
+        } else {
+            document.getElementById('userGreeting').innerText = `Daftar belanjaan milik ${currentUser.name}`;
+            loadOrderHistory();
         }
 
-        document.getElementById('userGreeting').innerText = `Daftar belanjaan milik ${currentUser.name}`;
+        async function loadOrderHistory() {
+            const container = document.getElementById('orderHistoryContainer');
+            container.innerHTML = '<div class="text-center py-10"><p class="text-gray-500">Memuat riwayat pesanan...</p></div>';
 
-        const allOrders = JSON.parse(localStorage.getItem('orders')) || [];
-        const userOrders = allOrders.filter(o => o.userId === currentUser.email).reverse(); // Balik agar yang terbaru di atas
-        const container = document.getElementById('orderHistoryContainer');
-
-        if (userOrders.length === 0) {
-            container.innerHTML = `
-                <div class="bg-white dark:bg-gray-800 p-10 rounded-3xl text-center border dark:border-gray-700 shadow-sm">
-                    <p class="text-gray-500 mb-4">Belum ada riwayat pesanan.</p>
-                    <a href="index.html" class="bg-blue-600 text-white px-6 py-2 rounded-full font-bold hover:bg-blue-700">Belanja Sekarang</a>
-                </div>
-            `;
-        } else {
-            userOrders.forEach(order => {
-                let itemsHtml = order.items.map(item => 
-                    `<div class="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-1">
-                        <span>${item.quantity}x ${item.name}</span>
-                        <span>Rp ${(item.price * item.quantity).toLocaleString('id-ID')}</span>
-                    </div>`
-                ).join('');
-
-                container.innerHTML += `
-                    <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border-l-4 border-blue-500 dark:border-gray-700">
-                        <div class="flex justify-between items-start border-b border-gray-100 dark:border-gray-700 pb-4 mb-4">
-                            <div>
-                                <p class="text-xs text-gray-500 mb-1">${order.date}</p>
-                                <h3 class="font-bold text-lg font-mono">${order.id}</h3>
-                            </div>
-                            <span class="bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 text-xs font-bold px-3 py-1 rounded-full">
-                                ${order.status}
-                            </span>
+            try {
+                const response = await fetch(`${BASE_URL}/orders/user/${currentUser.email}`);
+                if (!response.ok) throw new Error("Gagal mengambil data riwayat pesanan");
+                
+                const userOrders = await response.json();
+                
+                if (userOrders.length === 0) {
+                    container.innerHTML = `
+                        <div class="bg-white dark:bg-gray-800 p-10 rounded-3xl text-center border dark:border-gray-700 shadow-sm">
+                            <p class="text-gray-500 mb-4">Belum ada riwayat pesanan.</p>
+                            <a href="index.html" class="bg-blue-600 text-white px-6 py-2 rounded-full font-bold hover:bg-blue-700">Belanja Sekarang</a>
                         </div>
-                        <div class="mb-4">${itemsHtml}</div>
-                        <div class="border-t border-gray-100 dark:border-gray-700 pt-4 flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-                            <div class="text-sm">
-                                <p class="font-semibold text-gray-800 dark:text-gray-200">Dikirim ke:</p>
-                                <p class="text-gray-500 dark:text-gray-400 line-clamp-1">${order.customerName} - ${order.address}</p>
+                    `;
+                } else {
+                    container.innerHTML = '';
+                    userOrders.forEach(order => {
+                        let itemsHtml = order.items.map(item => 
+                            `<div class="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-1">
+                                <span>${item.quantity}x ${item.name}</span>
+                                <span>Rp ${(item.price * item.quantity).toLocaleString('id-ID')}</span>
+                            </div>`
+                        ).join('');
+
+                        container.innerHTML += `
+                            <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border-l-4 border-blue-500 dark:border-gray-700">
+                                <div class="flex justify-between items-start border-b border-gray-100 dark:border-gray-700 pb-4 mb-4">
+                                    <div>
+                                        <p class="text-xs text-gray-500 mb-1">${order.date}</p>
+                                        <h3 class="font-bold text-lg font-mono">${order.id}</h3>
+                                    </div>
+                                    <span class="bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 text-xs font-bold px-3 py-1 rounded-full">
+                                        ${order.status}
+                                    </span>
+                                </div>
+                                <div class="mb-4">${itemsHtml}</div>
+                                <div class="border-t border-gray-100 dark:border-gray-700 pt-4 flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+                                    <div class="text-sm">
+                                        <p class="font-semibold text-gray-800 dark:text-gray-200">Dikirim ke:</p>
+                                        <p class="text-gray-500 dark:text-gray-400 line-clamp-1">${order.customerName} - ${order.address}</p>
+                                    </div>
+                                    <div class="text-left sm:text-right">
+                                        <p class="text-xs text-gray-500">Total Pembayaran</p>
+                                        <p class="text-xl font-bold text-blue-600 dark:text-blue-400">Rp ${Number(order.total).toLocaleString('id-ID')}</p>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="text-left sm:text-right">
-                                <p class="text-xs text-gray-500">Total Pembayaran</p>
-                                <p class="text-xl font-bold text-blue-600 dark:text-blue-400">Rp ${order.total.toLocaleString('id-ID')}</p>
-                            </div>
-                        </div>
+                        `;
+                    });
+                }
+            } catch (error) {
+                console.error("Fetch orders error:", error);
+                container.innerHTML = `
+                    <div class="bg-white dark:bg-gray-800 p-10 rounded-3xl text-center border dark:border-gray-700 shadow-sm">
+                        <p class="text-red-500 mb-4">Gagal memuat riwayat pesanan dari database.</p>
+                        <button onclick="loadOrderHistory()" class="bg-blue-600 text-white px-6 py-2 rounded-full font-bold hover:bg-blue-700">Coba Lagi</button>
                     </div>
                 `;
-            });
+            }
         }
     </script>
 </body>
