@@ -1,7 +1,7 @@
 // Base URL Backend (Secara otomatis menyesuaikan localhost / Railway)
 const BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:3000/api'
-    : 'https://anamac-backend-production-14a7.up.railway.app/api';
+    : 'https://api-production-2634.up.railway.app/api';
 
 // Fungsi Register
 async function register(event) {
